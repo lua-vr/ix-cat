@@ -13,8 +13,9 @@ module Control.Category.Natural (
 import Control.Category qualified as C (Category (..))
 import Control.Category.Biendofunctor
 import Data.Kind (Type)
+import Type.Reflection (Typeable)
 
-type a ~~> b = forall ix. a ix -> b ix
+type a ~~> b = forall ix. Typeable ix => a ix -> b ix
 
 newtype a ~> b = NT {(#) :: a ~~> b}
 

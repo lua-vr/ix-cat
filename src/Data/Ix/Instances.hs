@@ -2,12 +2,11 @@
 {-# LANGUAGE DataKinds #-}
 {-# LANGUAGE ExplicitNamespaces #-}
 {-# LANGUAGE GADTs #-}
-{-# LANGUAGE UndecidableInstances #-}
 {-# LANGUAGE QuantifiedConstraints #-}
+{-# LANGUAGE UndecidableInstances #-}
 
 module Data.Ix.Instances (Generically (..)) where
 
-import Control.Applicative (liftA2)
 import Control.Category.Endofunctor qualified as E
 import Control.Category.Natural (type (~>) (..))
 import Data.Coerce (coerce)
@@ -16,6 +15,7 @@ import Data.Ix.Traversable (ITraversable (..), itraverse)
 import Data.Kind (Constraint, Type)
 import Data.Proxy (Proxy (..))
 import Generics.Kind
+import Type.Reflection (Typeable)
 
 type IxEndoK k = (k -> Type) -> k -> Type
 
@@ -31,7 +31,7 @@ instance (GFunctor (RepK f), GenericK f) => E.Endofunctor (~>) (Generically f) w
 
 type GFunctor :: (LoT (IxEndoK k) -> Type) -> Constraint
 class GFunctor f where
-  gfmap :: forall a b. (a ~> b) -> (forall ix. Proxy ix -> f (a :&&: ix :&&: LoT0) -> f (b :&&: ix :&&: LoT0))
+  gfmap :: forall a b. (a ~> b) -> (forall ix. (Typeable ix) => Proxy ix -> f (a :&&: ix :&&: LoT0) -> f (b :&&: ix :&&: LoT0))
 
 instance GFunctor U1 where
   gfmap _ _ U1 = U1
@@ -67,7 +67,7 @@ instance (GFunctorArg t) => GFunctor (Field t) where
 
 type GFunctorArg :: forall {k}. Atom (IxEndoK k) Type -> Constraint
 class GFunctorArg (t :: Atom (IxEndoK l) Type) where
-  gfmapf :: (a ~> b) -> (forall (ix :: l). Proxy ix -> Interpret t (a :&&: ix :&&: LoT0) -> Interpret t (b :&&: ix :&&: LoT0))
+  gfmapf :: (a ~> b) -> (forall (ix :: l). (Typeable ix) => Proxy ix -> Interpret t (a :&&: ix :&&: LoT0) -> Interpret t (b :&&: ix :&&: LoT0))
 
 -- constant fields should be left unchanged
 
@@ -77,7 +77,7 @@ instance GFunctorArg (Kon t) where
 -- instances for fields (rec K) and (rec ix) where we are instantiating (MyEndo rec ix).
 -- more elaborate indices for (rec _) are possible but will be implement on request.
 
-instance GFunctorArg (Var0 :@: Kon ix) where
+instance (Typeable ix) => GFunctorArg (Var0 :@: Kon ix) where
   gfmapf (NT f) _ = f
 
 instance GFunctorArg (Var0 :@: Var1) where
@@ -93,7 +93,10 @@ instance (Functor f, GFunctorArg x) => GFunctorArg (f :$: x) where
 instance (E.Endofunctor (~>) f, forall ix. GFunctorArg (x :@: Kon ix)) => GFunctorArg (f :$: x :@: Var1) where
   gfmapf f p = (E.fmap (NT $ \(x :: a ix) -> gfmapf @(x :@: Kon ix) f p x) #)
 
-instance (E.Endofunctor (~>) f, forall ix. GFunctorArg (x :@: Kon ix)) => GFunctorArg (f :$: x :@: Kon jx) where
+instance
+  (E.Endofunctor (~>) f, forall ix. GFunctorArg (x :@: Kon ix), Typeable jx) =>
+  GFunctorArg (f :$: x :@: Kon jx)
+  where
   gfmapf f p = (E.fmap (NT $ \(x :: a ix) -> gfmapf @(x :@: Kon ix) f p x) #)
 
 -- * Foldable
@@ -183,7 +186,7 @@ instance (GTraversable (RepK f), GFoldable (RepK f), GFunctor (RepK f), GenericK
 
 type GTraversable :: (LoT (IxEndoK k) -> Type) -> Constraint
 class GTraversable t where
-  gtraverse :: (Applicative f) => (forall ix. a ix -> f (b ix)) -> forall ix. Proxy ix -> t (a :&&: ix :&&: LoT0) -> f (t (b :&&: ix :&&: LoT0))
+  gtraverse :: (Applicative f) => (forall ix. (Typeable ix) => a ix -> f (b ix)) -> forall ix. (Typeable ix) => Proxy ix -> t (a :&&: ix :&&: LoT0) -> f (t (b :&&: ix :&&: LoT0))
 
 instance GTraversable U1 where
   gtraverse _ _ U1 = pure U1
@@ -219,12 +222,12 @@ instance (GTraversableArg t) => GTraversable (Field t) where
 
 type GTraversableArg :: forall {k}. Atom (IxEndoK k) Type -> Constraint
 class GTraversableArg t where
-  gtraversef :: (Applicative f) => (forall ix. a ix -> f (b ix)) -> forall ix. Proxy ix -> Interpret t (a :&&: ix :&&: LoT0) -> f (Interpret t (b :&&: ix :&&: LoT0))
+  gtraversef :: (Applicative f) => (forall ix. (Typeable ix) => a ix -> f (b ix)) -> forall ix. (Typeable ix) => Proxy ix -> Interpret t (a :&&: ix :&&: LoT0) -> f (Interpret t (b :&&: ix :&&: LoT0))
 
 instance GTraversableArg (Kon t) where
   gtraversef _ _ = pure
 
-instance GTraversableArg (Var0 :@: Kon ix) where
+instance (Typeable ix) => GTraversableArg (Var0 :@: Kon ix) where
   gtraversef f _ = f
 
 instance GTraversableArg (Var0 :@: Var1) where
@@ -236,5 +239,8 @@ instance (Traversable f, GTraversableArg x) => GTraversableArg (f :$: x) where
 instance (ITraversable f, forall ix. GTraversableArg (x :@: Kon ix)) => GTraversableArg (f :$: x :@: Var1) where
   gtraversef f p = itraverse (\(x :: a ix) -> gtraversef @(x :@: Kon ix) f p x)
 
-instance (ITraversable f, forall ix. GTraversableArg (x :@: Kon ix)) => GTraversableArg (f :$: x :@: Kon jx) where
+instance
+  (ITraversable f, forall ix. GTraversableArg (x :@: Kon ix), Typeable jx) =>
+  GTraversableArg (f :$: x :@: Kon jx)
+  where
   gtraversef f p = itraverse (\(x :: a ix) -> gtraversef @(x :@: Kon ix) f p x)
