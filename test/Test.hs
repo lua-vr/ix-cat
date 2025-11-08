@@ -60,6 +60,16 @@ deriving via (Generically StuffF) instance (Endofunctor (~>) StuffF)
 deriving via (Generically StuffF) instance (IFoldable StuffF)
 deriving via (Generically StuffF) instance (ITraversable StuffF)
 
+newtype FunF (rec :: MyIx -> Type) (ix :: MyIx) = FunF [rec ix]
+$(deriveGenericK ''FunF)
+deriving via (Generically FunF) instance (Endofunctor (~>) FunF)
+
+data Abla (rec :: MyIx -> Type) (ix :: MyIx) where
+  AaF :: FunF rec Ob -> Abla rec Ob
+
+$(deriveGenericK ''Abla)
+deriving via (Generically Abla) instance (Endofunctor (~>) Abla)
+
 type Stuff = Fix StuffF
 
 type Obj = Stuff Ob

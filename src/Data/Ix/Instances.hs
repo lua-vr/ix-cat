@@ -1,8 +1,7 @@
 {-# LANGUAGE AllowAmbiguousTypes #-}
 {-# LANGUAGE DataKinds #-}
-{-# LANGUAGE ExplicitNamespaces #-}
-{-# LANGUAGE GADTs #-}
 {-# LANGUAGE QuantifiedConstraints #-}
+{-# LANGUAGE TypeFamilies #-}
 {-# LANGUAGE UndecidableInstances #-}
 
 module Data.Ix.Instances (Generically (..)) where
@@ -94,7 +93,7 @@ instance (E.Endofunctor (~>) f, forall ix. GFunctorArg (x :@: Kon ix)) => GFunct
   gfmapf f p = (E.fmap (NT $ \(x :: a ix) -> gfmapf @(x :@: Kon ix) f p x) #)
 
 instance
-  (E.Endofunctor (~>) f, forall ix. GFunctorArg (x :@: Kon ix), Typeable jx) =>
+  (E.Endofunctor (~>) f, forall ix. (Typeable ix) => GFunctorArg (x :@: Kon ix), Typeable jx) =>
   GFunctorArg (f :$: x :@: Kon jx)
   where
   gfmapf f p = (E.fmap (NT $ \(x :: a ix) -> gfmapf @(x :@: Kon ix) f p x) #)
@@ -240,7 +239,7 @@ instance (ITraversable f, forall ix. GTraversableArg (x :@: Kon ix)) => GTravers
   gtraversef f p = itraverse (\(x :: a ix) -> gtraversef @(x :@: Kon ix) f p x)
 
 instance
-  (ITraversable f, forall ix. GTraversableArg (x :@: Kon ix), Typeable jx) =>
+  (ITraversable f, forall ix. (Typeable ix) => GTraversableArg (x :@: Kon ix), Typeable jx) =>
   GTraversableArg (f :$: x :@: Kon jx)
   where
   gtraversef f p = itraverse (\(x :: a ix) -> gtraversef @(x :@: Kon ix) f p x)
