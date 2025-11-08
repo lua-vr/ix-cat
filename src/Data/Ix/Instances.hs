@@ -89,7 +89,10 @@ instance (Functor f, GFunctorArg x) => GFunctorArg (f :$: x) where
 
 -- instances for applications of indexed functor. same observations as above about indices.
 
-instance (E.Endofunctor (~>) f, forall ix. GFunctorArg (x :@: Kon ix)) => GFunctorArg (f :$: x :@: Var1) where
+instance
+  (E.Endofunctor (~>) f, forall ix. (Typeable ix) => GFunctorArg (x :@: Kon ix)) =>
+  GFunctorArg (f :$: x :@: Var1)
+  where
   gfmapf f p = (E.fmap (NT $ \(x :: a ix) -> gfmapf @(x :@: Kon ix) f p x) #)
 
 instance
@@ -235,7 +238,10 @@ instance GTraversableArg (Var0 :@: Var1) where
 instance (Traversable f, GTraversableArg x) => GTraversableArg (f :$: x) where
   gtraversef f p = traverse (gtraversef @x f p)
 
-instance (ITraversable f, forall ix. GTraversableArg (x :@: Kon ix)) => GTraversableArg (f :$: x :@: Var1) where
+instance
+  (ITraversable f, forall ix. (Typeable ix) => GTraversableArg (x :@: Kon ix)) =>
+  GTraversableArg (f :$: x :@: Var1)
+  where
   gtraversef f p = itraverse (\(x :: a ix) -> gtraversef @(x :@: Kon ix) f p x)
 
 instance
