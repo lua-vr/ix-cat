@@ -5,19 +5,21 @@ module Data.Ix.RecursionSchemes (
   Fix (..),
   distHisto,
   histo,
+  type (~>) (..),
+  type (~~>),
   module Control.Category.RecursionSchemes,
 ) where
 
+import Control.Category.Comonad (Comonad (..))
 import Control.Category.Natural (type (~>) (..), type (~~>))
 import Control.Category.RecursionSchemes
 import Control.DeepSeq (NFData)
+import Data.Ix.Cofree (CofreeIx (..), unwrap)
 import Data.Ix.Functor (IFunctor, ifmap)
 import Data.Kind (Type)
+import Data.Type.Equality (TestEquality (..))
 import Data.Typeable (Typeable)
 import GHC.Generics (Generic)
-import Data.Ix.Cofree (CofreeIx (..), unwrap)
-import Control.Category.Comonad (Comonad(..))
-import Data.Type.Equality (TestEquality (..))
 
 newtype Fix (f :: (k -> Type) -> k -> Type) (ix :: k) = Fix {unFix :: f (Fix f) ix}
   deriving (Generic, Typeable)
@@ -41,7 +43,7 @@ instance (IFunctor f) => Corecursive (~>) (Fix f) where
   embed = NT Fix
   {-# INLINE embed #-}
 
-distHisto :: IFunctor f => f (CofreeIx f a) ~~> CofreeIx f (f a)
+distHisto :: (IFunctor f) => f (CofreeIx f a) ~~> CofreeIx f (f a)
 distHisto fc = ifmap (extract #) fc :< ifmap (distHisto . unwrap) fc
 
 histo :: (Recursive (~>) t) => (Base t (CofreeIx (Base t) a) ~> a) -> t ~> a
